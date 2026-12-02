@@ -1135,13 +1135,31 @@
 
   function classifyQueRank(rankStr) {
     const s = String(rankStr || "").toLowerCase();
-    if (s.includes("thượng thượng") || s.includes("đại cát") || s.includes("thượng đại")) {
+    if (
+      s.includes("đại an") ||
+      s.includes("đại cát") ||
+      s.includes("thượng thượng") ||
+      s.includes("thượng đại")
+    ) {
       return "rank-top";
     }
-    if (s.includes("thượng") || s.includes("cát") || s.includes("tốt")) {
+    if (
+      s.includes("thượng") ||
+      s.includes("cát") ||
+      s.includes("tốt") ||
+      s.includes("an lành") ||
+      s.includes("thuận") ||
+      s.includes("tiểu cát")
+    ) {
       return "rank-good";
     }
-    if (s.includes("hạ") || s.includes("hung")) {
+    if (
+      s.includes("tĩnh tâm") ||
+      s.includes("cẩn") ||
+      s.includes("nhắc") ||
+      s.includes("hạ") ||
+      s.includes("hung")
+    ) {
       return "rank-low";
     }
     return "rank-mid";
