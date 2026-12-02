@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Niệm Phật Auto Farm — Bảng Điều Khiển & Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🪷</div>
+        <div>
+          <h1 class="brand-title">Niệm Phật Auto Farm</h1>
+          <p class="brand-sub" id="repoLabel">phandung95work-sys/farm-niemphat</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="live-indicator hidden" id="liveIndicator">
+          <span class="pulse-dot"></span>
+          <span>Đang chạy...</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnRefresh" title="Làm mới dữ liệu">
+          <span class="icon">↻</span>
+          <span class="hide-xs">Làm mới</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="btnSettings" title="Cấu hình GitHub Token">
+          <span class="icon">⚙</span>
+          <span class="hide-xs" id="userBadge">Kết nối</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="container">
+    <!-- Toast Container -->
+    <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+    <!-- Unauthenticated Welcome / Connect State -->
+    <section id="authGate" class="auth-gate hidden">
+      <div class="card auth-card">
+        <div class="auth-icon">🔐</div>
+        <h2>Kết nối GitHub để xem Log & Quản lý Lịch chạy</h2>
+        <p class="muted">
+          Repo <strong>phandung95work-sys/farm-niemphat</strong> đang ở chế độ <strong>Private</strong>.
+          Nhập GitHub Personal Access Token một lần duy nhất — token chỉ lưu trên trình duyệt của bạn
+          (<code>localStorage</code>) và gọi trực tiếp GitHub API.
+        </p>
+
+        <div class="auth-guide">
+          <div class="guide-step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Tạo token nhanh (1 chạm):</strong>
+              <a
+                href="https://github.com/settings/tokens/new?description=Farm+Niem+Phat+Dashboard&scopes=repo,workflow"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-gold"
+              >
+                Mở trang tạo GitHub Token (đã tích sẵn repo + workflow) ↗
+              </a>
+              <p class="tiny muted">Chọn thời hạn (ví dụ No expiration hoặc 90 days) → bấm <strong>Generate token</strong> → copy mã <code>ghp_...</code></p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Dán token vào ô bên dưới</strong> để truy cập bảng điều khiển.
+              <p class="tiny muted">Hoặc dùng Fine-Grained Token cho repo <code>farm-niemphat</code> với quyền: <em>Actions, Contents, Workflows (Read &amp; Write)</em>.</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="authForm" class="auth-form">
+          <div class="field">
+            <label for="authToken">GitHub Personal Access Token</label>
+            <input type="password" id="authToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx hoặc github_pat_..." required autocomplete="off" />
+          </div>
+          <details class="advanced-details">
+            <summary>Tùy chỉnh Repo / Workflow (mặc định đã điền sẵn)</summary>
+            <div class="grid-2 mt-12">
+              <div class="field">
+                <label for="authOwner">GitHub Owner</label>
+                <input type="text" id="authOwner" value="phandung95work-sys" required />
+              </div>
+              <div class="field">
+                <label for="authRepo">Repository</label>
+                <input type="text" id="authRepo" value="farm-niemphat" required />
+              </div>
+            </div>
+            <div class="field mt-12">
+              <label for="authWorkflow">Đường dẫn Workflow</label>
+              <input type="text" id="authWorkflow" value=".github/workflows/daily-bach-diep.yml" required />
+            </div>
+          </details>
+          <button type="submit" class="btn btn-primary btn-block" id="btnAuthSubmit">
+            Kết nối bảng điều khiển
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dashboard Content (Visible when connected) -->
+    <div id="dashboardApp" class="dashboard hidden">
+      <!-- Section 1: Account Hero & KPIs -->
+      <section class="hero-grid">
+        <div class="card hero-account">
+          <div class="hero-top">
+            <div>
+              <div class="eyebrow">TÀI KHOẢN HÀNH TRÌ</div>
+              <div class="account-row">
+                <h2 id="statAccount">Bạch Diệp</h2>
+                <span class="badge badge-gold" id="statLevel">Cấp --</span>
+                <span class="badge badge-muted" id="statTitle">★ --</span>
+              </div>
+            </div>
+            <div class="workflow-status-pill" id="workflowStatusPill">
+              <span class="status-dot"></span>
+              <span id="workflowStatusText">Đang tải...</span>
+            </div>
+          </div>
+
+          <div class="exp-block">
+            <div class="exp-header">
+              <span class="muted">Tiến trình lên cấp tiếp theo</span>
+              <div class="exp-numbers">
+                <strong id="statExpPercent">--%</strong>
+                <span class="muted" id="statExpFraction">(-- / --)</span>
+                <span class="delta-positive hidden" id="statExpGain"></span>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="statExpBar" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-item">
+              <span class="kpi-label">🪷 Sen hiện có</span>
+              <div class="kpi-value-row">
+                <strong class="kpi-value text-gold" id="statSen">--</strong>
+                <span class="delta-gold hidden" id="statSenGain"></span>
+              </div>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">💎 Ngọc</span>
+              <strong class="kpi-value text-cyan" id="statNgoc">--</strong>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">🪔 Hương Trầm</span>
+              <strong class="kpi-value" id="statIncense">--</strong>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">👘 Tăng Bào / Bí Kiếp</span>
+              <div class="kpi-sub-lines">
+                <span id="statTangBao">Tăng bào: --</span>
+                <span id="statBiKiep" class="muted">Bí kiếp: --</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-footer">
+            <span class="tiny muted" id="lastSyncTime">Cập nhật từ lần chạy gần nhất: --</span>
+            <span class="tiny next-run-badge" id="nextRunCountdown">⏰ Lịch kế tiếp: --</span>
+          </div>
+        </div>
+
+        <!-- Quick Run Control Card -->
+        <div class="card control-card">
+          <div class="card-head">
+            <h3>⚡ Điều Khiển Nhanh</h3>
+            <label class="switch" title="Bật hoặc tạm dừng lịch chạy tự động">
+              <input type="checkbox" id="toggleWorkflow" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="tiny muted mb-12" id="toggleHint">
+            Công tắc phía trên dùng để Bật/Tắt toàn bộ lịch tự động trên GitHub Actions.
+          </p>
+
+          <div class="field mb-12">
+            <label for="dispatchMode">Phạm vi chạy thủ công</label>
+            <select id="dispatchMode">
+              <option value="full">Đầy đủ (Hành trì hằng ngày + Vật phẩm)</option>
+              <option value="daily_only">Chỉ Hành trì hằng ngày (hang_ngay.js)</option>
+              <option value="items_only">Chỉ Quản lý vật phẩm (farm_vat_pham.js)</option>
+            </select>
+          </div>
+
+          <label class="checkbox-row mb-16">
+            <input type="checkbox" id="dispatchFast" />
+            <span>Chế độ nhanh (bỏ qua 5 phút tọa thiền)</span>
+          </label>
+
+          <div class="action-buttons">
+            <button class="btn btn-primary btn-block" id="btnRunNow">
+              ▶ Chạy ngay trên GitHub
+            </button>
+            <a id="linkActionsRepo" href="https://github.com/phandung95work-sys/farm-niemphat/actions" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-block btn-sm">
+              Mở GitHub Actions ↗
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Tabs Navigation -->
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="logs" role="tab" aria-selected="true">
+          📜 Lịch sử &amp; Xem Log <span class="tab-count" id="runsCountBadge">0</span>
+        </button>
+        <button class="tab" data-tab="schedule" role="tab" aria-selected="false">
+          ⏰ Quản lý Lịch chạy <span class="tab-count" id="scheduleCountBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- Tab 1: Runs & Log Viewer -->
+      <section id="tab-logs" class="tab-panel active">
+        <div class="logs-layout">
+          <!-- Runs List Sidebar -->
+          <div class="card runs-panel">
+            <div class="panel-head">
+              <h3>Lịch sử chạy</h3>
+              <div class="filter-pills" id="runFilters">
+                <button class="pill active" data-filter="all">Tất cả</button>
+                <button class="pill" data-filter="success">Thành công</button>
+                <button class="pill" data-filter="failure">Lỗi</button>
+                <button class="pill" data-filter="schedule">Tự động</button>
+              </div>
+            </div>
+            <div id="runsList" class="runs-list">
+              <div class="empty-state">Đang tải danh sách lần chạy...</div>
+            </div>
+          </div>
+
+          <!-- Run Detail & Console Viewer -->
+          <div class="card log-detail-panel">
+            <div id="runDetailEmpty" class="empty-state large">
+              <div class="empty-icon">📜</div>
+              <p>Chọn một lần chạy bên trái để xem chi tiết từng bước và toàn bộ log.</p>
+            </div>
+
+            <div id="runDetailContent" class="hidden">
+              <div class="detail-header">
+                <div>
+                  <div class="detail-title-row">
+                    <h3 id="detailTitle">Lần chạy #--</h3>
+                    <span class="status-badge" id="detailStatusBadge">--</span>
+                    <span class="event-badge" id="detailEventBadge">--</span>
+                  </div>
+                  <p class="tiny muted" id="detailMeta">--</p>
+                </div>
+                <div class="detail-actions">
+                  <button class="btn btn-danger btn-sm hidden" id="btnCancelRun">⏹ Hủy</button>
+                  <button class="btn btn-ghost btn-sm hidden" id="btnRerun">↻ Chạy lại</button>
+                  <a id="detailGithubLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">
+                    GitHub ↗
+                  </a>
+                </div>
+              </div>
+
+              <!-- Step Timeline -->
+              <div class="steps-section">
+                <div class="section-mini-title">Các bước thực thi (GitHub Job)</div>
+                <div id="detailSteps" class="steps-chips"></div>
+              </div>
+
+              <!-- Parsed Highlights (if available) -->
+              <div id="detailHighlightsWrap" class="highlights-section hidden">
+                <div class="section-mini-title">Tóm tắt kết quả hành trì</div>
+                <div id="detailHighlights" class="highlights-list"></div>
+              </div>
+
+              <!-- Log Console -->
+              <div class="console-section">
+                <div class="console-toolbar">
+                  <div class="console-search">
+                    <input type="text" id="logSearch" placeholder="🔍 Tìm trong log (ví dụ: Sen, Thần Thú, Lỗi...)" />
+                  </div>
+                  <div class="console-tools">
+                    <button class="pill active" data-logmode="all" id="btnLogAll">Đầy đủ</button>
+                    <button class="pill" data-logmode="important" id="btnLogImportant">Chỉ kết quả</button>
+                    <button class="btn btn-ghost btn-xs" id="btnCopyLog" title="Copy log">📋 Copy</button>
+                    <button class="btn btn-ghost btn-xs" id="btnDownloadLog" title="Tải file .log">⬇ Tải</button>
+                  </div>
+                </div>
+                <div class="console-viewer" id="consoleViewer">
+                  <div class="empty-state">Đang tải nội dung log...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Schedule Manager -->
+      <section id="tab-schedule" class="tab-panel">
+        <div class="card schedule-card">
+          <div class="schedule-head">
+            <div>
+              <h3>⏰ Khung giờ tự động chạy (Giờ Việt Nam UTC+7)</h3>
+              <p class="tiny muted">
+                Thêm, sửa hoặc xóa các mốc giờ chạy tự động. Hệ thống tự quy đổi chuẩn sang Cron UTC và cập nhật trực tiếp vào
+                <code id="workflowFileTag">.github/workflows/daily-bach-diep.yml</code>.
+              </p>
+            </div>
+            <div class="schedule-head-actions">
+              <button class="btn btn-ghost btn-sm" id="btnAddSlot">+ Thêm khung giờ</button>
+              <button class="btn btn-primary btn-sm" id="btnSaveSchedule" disabled>💾 Lưu lịch lên GitHub</button>
+            </div>
+          </div>
+
+          <div id="scheduleDirtyBanner" class="banner-warn hidden">
+            <span>⚠ Bạn có thay đổi lịch chưa lưu. Bấm <strong>Lưu lịch lên GitHub</strong> để áp dụng.</span>
+          </div>
+
+          <div id="scheduleSlots" class="schedule-slots">
+            <div class="empty-state">Đang đọc cấu hình lịch từ GitHub...</div>
+          </div>
+
+          <div class="schedule-tips">
+            <h4>💡 Mẹo để GitHub Actions chạy đúng giờ nhất</h4>
+            <ul>
+              <li>Chọn <strong>phút lẻ</strong> (ví dụ <code>:17</code>, <code>:27</code>, <code>:43</code>) thay vì <code>:00</code> để tránh hàng đợi giờ cao điểm trên GitHub.</li>
+              <li>Nên đặt <strong>1 lượt chính buổi sáng</strong> (ví dụ <code>07:27</code>) và <strong>1 lượt dự phòng buổi tối</strong> (ví dụ <code>20:27</code>) để vét thêm hoa sen vàng &amp; linh thú.</li>
+              <li>GitHub Actions có thể trễ nhẹ 3–10 phút so với giờ cron khi máy chủ đông tải — điều này hoàn toàn bình thường.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" id="settingsBackdrop"></div>
+    <div class="card modal-card">
+      <div class="card-head">
+        <h3 id="settingsTitle">⚙ Cấu hình kết nối GitHub</h3>
+        <button class="btn btn-ghost btn-xs" id="btnCloseSettings">✕</button>
+      </div>
+      <form id="settingsForm" class="auth-form mt-12">
+        <div class="field">
+          <label for="setToken">GitHub Personal Access Token</label>
+          <input type="password" id="setToken" placeholder="Nhập token mới hoặc giữ nguyên" autocomplete="off" />
+          <p class="tiny muted">
+            Cần quyền <code>repo</code> + <code>workflow</code> để xem log repo private và lưu lịch chạy.
+            <a href="https://github.com/settings/tokens/new?description=Farm+Niem+Phat+Dashboard&scopes=repo,workflow" target="_blank" rel="noopener noreferrer" class="link-gold">Tạo token mới ↗</a>
+          </p>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="setOwner">Owner</label>
+            <input type="text" id="setOwner" required />
+          </div>
+          <div class="field">
+            <label for="setRepo">Repo</label>
+            <input type="text" id="setRepo" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="setWorkflow">File Workflow</label>
+          <input type="text" id="setWorkflow" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger btn-sm" id="btnLogout">Đăng xuất &amp; Xóa Token</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelSettings">Đóng</button>
+          <button type="submit" class="btn btn-primary btn-sm">Lưu cấu hình</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
