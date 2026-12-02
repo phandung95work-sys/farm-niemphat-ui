@@ -216,7 +216,10 @@
 
       <!-- Main Tabs Navigation -->
       <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="logs" role="tab" aria-selected="true">
+        <button class="tab active" data-tab="que" role="tab" aria-selected="true">
+          🎋 Rút Quẻ 3 TK <span class="tab-count" id="queCountBadge">0/3</span>
+        </button>
+        <button class="tab" data-tab="logs" role="tab" aria-selected="false">
           📜 Lịch sử &amp; Xem Log <span class="tab-count" id="runsCountBadge">0</span>
         </button>
         <button class="tab" data-tab="schedule" role="tab" aria-selected="false">
@@ -224,8 +227,73 @@
         </button>
       </nav>
 
+      <!-- Tab 0: Rút Quẻ 3 Tài Khoản -->
+      <section id="tab-que" class="tab-panel active">
+        <div class="card que-toolbar-card">
+          <div class="que-toolbar-top">
+            <div>
+              <div class="eyebrow">GIEO QUẺ QUAN ÂM HẰNG NGÀY</div>
+              <h3 class="que-title">🎋 Rút Quẻ Cho 3 Tài Khoản</h3>
+              <p class="tiny muted" id="queSubtitle">
+                Hôm nay: -- • Tự động rút quẻ lúc 06:17 &amp; 12:17 giờ VN hằng ngày (workflow <code>rut-que-3tk.yml</code>).
+              </p>
+            </div>
+            <div class="que-toolbar-actions">
+              <div class="que-auto-toggle" title="Bật hoặc tạm dừng lịch tự động rút quẻ 3 tài khoản">
+                <span class="tiny muted" id="queWorkflowStatusText">Tự động: --</span>
+                <label class="switch">
+                  <input type="checkbox" id="toggleQueWorkflow" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnQueCheckOnly" title="Chỉ kiểm tra quẻ hiện có mà không gieo mới">
+                🔍 Kiểm tra
+              </button>
+              <button class="btn btn-primary btn-sm" id="btnQueDrawAll">
+                🎋 Rút quẻ ngay (3 TK)
+              </button>
+            </div>
+          </div>
+
+          <div id="queRunningBanner" class="que-running-banner hidden">
+            <span class="que-shake-icon" aria-hidden="true">🎋</span>
+            <div>
+              <strong>Đang lắc ống xăm &amp; rút quẻ trên GitHub Actions...</strong>
+              <p class="tiny muted">Quá trình chỉ mất khoảng 15–20 giây. Kết quả của 3 tài khoản sẽ tự động hiển thị ngay khi hoàn tất.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Account Fortune Cards -->
+        <div id="queCardsGrid" class="que-grid">
+          <div class="card empty-state">Đang tải dữ liệu quẻ của 3 tài khoản...</div>
+        </div>
+
+        <!-- Fortune History -->
+        <div class="card que-history-card">
+          <div class="que-history-head">
+            <div>
+              <h3>📖 Lịch sử Rút Quẻ (60 ngày gần nhất)</h3>
+              <p class="tiny muted">Lưu tự động trên nhánh <code>logs-data</code> mỗi khi rút quẻ tự động hoặc thủ công.</p>
+            </div>
+            <div class="que-history-controls">
+              <div class="filter-pills" id="queAccountFilters">
+                <button class="pill active" data-acc="all">Cả 3 TK</button>
+                <button class="pill" data-acc="bd">Bạch Diệp</button>
+                <button class="pill" data-acc="bly">Bình Lương Yên</button>
+                <button class="pill" data-acc="td">Thùy Dung</button>
+              </div>
+              <input type="text" id="queHistorySearch" class="que-search-input" placeholder="🔍 Tìm tên quẻ, hạng, lời nhắc..." />
+            </div>
+          </div>
+          <div id="queHistoryList" class="que-history-list">
+            <div class="empty-state">Chưa có lịch sử rút quẻ.</div>
+          </div>
+        </div>
+      </section>
+
       <!-- Tab 1: Runs & Log Viewer -->
-      <section id="tab-logs" class="tab-panel active">
+      <section id="tab-logs" class="tab-panel">
         <div class="logs-layout">
           <!-- Runs List Sidebar -->
           <div class="card runs-panel">

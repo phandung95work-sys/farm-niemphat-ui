@@ -1171,11 +1171,404 @@ code {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ==================== RÚT QUẺ 3 TÀI KHOẢN ==================== */
+.que-toolbar-card {
+  margin-bottom: 16px;
+}
+
+.que-toolbar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.que-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.que-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.que-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+
+.que-running-banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(234, 184, 81, 0.1);
+  border: 1px solid rgba(234, 184, 81, 0.4);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.que-running-banner p {
+  margin: 2px 0 0;
+}
+
+.que-shake-icon {
+  font-size: 26px;
+  display: inline-block;
+  animation: queShake 0.7s ease-in-out infinite;
+}
+
+@keyframes queShake {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(14deg); }
+}
+
+.que-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.que-account-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.que-account-card:hover {
+  border-color: rgba(234, 184, 81, 0.28);
+}
+
+.que-account-card.is-drawing {
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+.que-acc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.que-acc-ident {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.que-acc-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.que-acc-avatar.acc-bd {
+  background: linear-gradient(135deg, rgba(234, 184, 81, 0.25), rgba(217, 155, 38, 0.1));
+  border-color: rgba(234, 184, 81, 0.45);
+  color: var(--gold);
+}
+.que-acc-avatar.acc-bly {
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.24), rgba(16, 185, 129, 0.08));
+  border-color: rgba(52, 211, 153, 0.45);
+  color: var(--green);
+}
+.que-acc-avatar.acc-td {
+  background: linear-gradient(135deg, rgba(192, 132, 252, 0.24), rgba(56, 189, 248, 0.1));
+  border-color: rgba(192, 132, 252, 0.45);
+  color: var(--purple);
+}
+
+.que-acc-name {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.que-acc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.que-slip {
+  flex: 1;
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  background: linear-gradient(160deg, rgba(234, 184, 81, 0.07), rgba(11, 15, 23, 0.55));
+  border: 1px solid rgba(234, 184, 81, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.que-slip.rank-top {
+  background: linear-gradient(160deg, rgba(234, 184, 81, 0.16), rgba(251, 191, 36, 0.04));
+  border-color: rgba(234, 184, 81, 0.55);
+  box-shadow: inset 0 0 24px rgba(234, 184, 81, 0.08);
+}
+
+.que-slip.rank-good {
+  background: linear-gradient(160deg, rgba(52, 211, 153, 0.12), rgba(11, 15, 23, 0.5));
+  border-color: rgba(52, 211, 153, 0.38);
+}
+
+.que-slip.rank-mid {
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.1), rgba(11, 15, 23, 0.5));
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.que-slip.rank-low {
+  background: linear-gradient(160deg, rgba(248, 113, 113, 0.1), rgba(11, 15, 23, 0.5));
+  border-color: rgba(248, 113, 113, 0.34);
+}
+
+.que-slip.is-stale {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.que-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.que-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid rgba(234, 184, 81, 0.4);
+}
+
+.que-rank-badge.rank-good {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+.que-rank-badge.rank-mid {
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.que-rank-badge.rank-low {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.que-slip-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.que-slip-text {
+  margin: 0;
+  font-size: 13px;
+  color: #dbe4f3;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.que-slip-advice {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  border-left: 3px solid var(--gold);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.que-slip-advice strong {
+  color: var(--gold);
+}
+
+.que-rewards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.que-empty-box {
+  flex: 1;
+  border-radius: var(--radius-sm);
+  padding: 20px 14px;
+  border: 1px dashed var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.que-empty-box.warn {
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.05);
+}
+
+.que-empty-box.err {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.05);
+}
+
+.que-empty-box p {
+  margin: 0;
+}
+
+.que-acc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+/* Fortune History */
+.que-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.que-history-head h3 {
+  margin: 0 0 3px;
+  font-size: 15.5px;
+}
+
+.que-history-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.que-search-input {
+  width: 230px !important;
+  padding: 6px 11px !important;
+  font-size: 12.5px !important;
+}
+
+.que-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.que-day-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 12px 14px;
+}
+
+.que-day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.que-day-date {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--gold);
+}
+
+.que-day-items {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.que-hist-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 11px;
+  background: rgba(8, 12, 20, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.que-hist-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.que-hist-acc {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.que-hist-qname {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.que-hist-advice {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
 /* Responsive */
 @media (max-width: 1024px) {
   .hero-grid { grid-template-columns: 1fr; }
   .logs-layout { grid-template-columns: 1fr; }
   .runs-list { max-height: 320px; }
+  .que-grid { grid-template-columns: 1fr; }
+  .que-day-items { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -1183,5 +1576,6 @@ code {
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .slot-main { grid-template-columns: 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
+  .que-search-input { width: 100% !important; }
   .hide-xs { display: none; }
 }

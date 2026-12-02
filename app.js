@@ -19,6 +19,13 @@
     { d: 0, short: "CN", full: "Chủ nhật" },
   ];
 
+  const QUE_WORKFLOW_FILE = "rut-que-3tk.yml";
+  const QUE_ACCOUNTS = [
+    { key: "bd", defaultName: "Bạch Diệp", short: "BD", secret: "TOKEN_BD", icon: "🪷" },
+    { key: "bly", defaultName: "Bình Lương Yên", short: "BLY", secret: "TOKEN_BLY", icon: "🌿" },
+    { key: "td", defaultName: "Thùy Dung", short: "TD", secret: "TOKEN_TD", icon: "🌸" },
+  ];
+
   const state = {
     config: loadConfig(),
     user: null,
@@ -36,6 +43,13 @@
     runFilter: "all",
     logMode: "all",
     logQuery: "",
+    queWorkflow: null,
+    queRuns: [],
+    queData: null,
+    queAccountFilter: "all",
+    queSearchQuery: "",
+    queJustDispatchedAt: 0,
+    wasQueRunning: false,
     pollTimer: null,
     countdownTimer: null,
   };
@@ -423,11 +437,20 @@
     const wfName = workflowFileName();
 
     try {
-      const [wfData, runsData, yamlFile, savedIndex] = await Promise.all([
+      const [wfData, runsData, yamlFile, savedIndex, queWfData, queRunsData, queJson] = await Promise.all([
         ghFetch(`/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(wfName)}`),
         ghFetch(`/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(wfName)}/runs?per_page=30`),
         ghFetch(`/repos/${owner}/${repo}/contents/${workflowPath}`),
         ghFetch(`/repos/${owner}/${repo}/contents/runs.json?ref=logs-data`, { raw: true })
+          .then((txt) => JSON.parse(txt))
+          .catch(() => null),
+        ghFetch(`/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(QUE_WORKFLOW_FILE)}`).catch(
+          () => null
+        ),
+        ghFetch(`/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(QUE_WORKFLOW_FILE)}/runs?per_page=10`).catch(
+          () => null
+        ),
+        ghFetch(`/repos/${owner}/${repo}/contents/que.json?ref=logs-data`, { raw: true })
           .then((txt) => JSON.parse(txt))
           .catch(() => null),
       ]);
@@ -435,6 +458,9 @@
       state.workflow = wfData;
       state.workflowSha = yamlFile.sha;
       state.workflowYaml = decodeBase64Utf8(yamlFile.content);
+      state.queWorkflow = queWfData;
+      state.queRuns = queRunsData?.workflow_runs || [];
+      state.queData = queJson;
 
       if (!state.scheduleDirty) {
         state.scheduleSlots = parseSchedulesFromYaml(state.workflowYaml);
@@ -460,6 +486,7 @@
       });
 
       renderHero();
+      renderQueSection();
       renderRunsList();
       renderCountdown();
       updateLivePolling();
@@ -480,16 +507,32 @@
     }
   }
 
-  function updateLivePolling() {
-    const hasRunning = state.runs.some(
+  function isQueRunActive() {
+    const activeRun = state.queRuns.some(
       (r) => r.status === "queued" || r.status === "in_progress" || r.status === "waiting"
     );
+    const recentlyDispatched = Date.now() - state.queJustDispatchedAt < 14000;
+    return activeRun || recentlyDispatched;
+  }
+
+  function updateLivePolling() {
+    const hasFarmRunning = state.runs.some(
+      (r) => r.status === "queued" || r.status === "in_progress" || r.status === "waiting"
+    );
+    const hasQueRunning = isQueRunActive();
+    const hasRunning = hasFarmRunning || hasQueRunning;
+
+    if (state.wasQueRunning && !hasQueRunning) {
+      showToast("🎋 Đã hoàn tất rút quẻ cho 3 tài khoản!", "success");
+    }
+    state.wasQueRunning = hasQueRunning;
+
     $("liveIndicator").classList.toggle("hidden", !hasRunning);
 
     if (hasRunning && !state.pollTimer) {
       state.pollTimer = setInterval(() => {
         loadAllData({ silent: true }).catch(() => {});
-      }, 6000);
+      }, 5000);
     } else if (!hasRunning && state.pollTimer) {
       clearInterval(state.pollTimer);
       state.pollTimer = null;
@@ -1072,6 +1115,381 @@
     }
   }
 
+  // ==================== RÚT QUẺ 3 TÀI KHOẢN ====================
+  function getTodayVnDate() {
+    const vn = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    return vn.toISOString().slice(0, 10);
+  }
+
+  function formatVnDateLabel(ymd) {
+    if (!ymd) return "--";
+    const parts = String(ymd).split("-").map(Number);
+    if (parts.length !== 3) return ymd;
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+    const weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    const wd = weekdays[d.getUTCDay()] || "";
+    const dd = String(parts[2]).padStart(2, "0");
+    const mm = String(parts[1]).padStart(2, "0");
+    return `${wd}, ${dd}/${mm}/${parts[0]}`;
+  }
+
+  function classifyQueRank(rankStr) {
+    const s = String(rankStr || "").toLowerCase();
+    if (s.includes("thượng thượng") || s.includes("đại cát") || s.includes("thượng đại")) {
+      return "rank-top";
+    }
+    if (s.includes("thượng") || s.includes("cát") || s.includes("tốt")) {
+      return "rank-good";
+    }
+    if (s.includes("hạ") || s.includes("hung")) {
+      return "rank-low";
+    }
+    return "rank-mid";
+  }
+
+  function renderQueRewardsHtml(reward) {
+    if (!reward || typeof reward !== "object") return "";
+    const chips = [];
+    if (reward.sen) chips.push(`<span class="mini-chip gold">🪷 +${formatNumber(reward.sen)} Sen</span>`);
+    if (reward.ngoc) chips.push(`<span class="mini-chip" style="color:var(--cyan);background:var(--cyan-soft)">💎 +${formatNumber(reward.ngoc)} Ngọc</span>`);
+    if (reward.exp) chips.push(`<span class="mini-chip green">✨ +${formatNumber(reward.exp)} EXP</span>`);
+    if (reward.items && typeof reward.items === "object") {
+      for (const [k, v] of Object.entries(reward.items)) {
+        chips.push(`<span class="mini-chip">🎁 +${escapeHtml(v)} ${escapeHtml(k)}</span>`);
+      }
+    }
+    if (chips.length === 0) return "";
+    return `<div class="que-rewards-row">${chips.join("")}</div>`;
+  }
+
+  function renderQueSection() {
+    const todayVn = getTodayVnDate();
+    const isRunning = isQueRunActive();
+    const data = state.queData;
+    const accountsMap = data?.accounts || {};
+    const { owner, repo } = state.config;
+    const secretsUrl = `https://github.com/${owner}/${repo}/settings/secrets/actions`;
+
+    // Đếm số tài khoản đã có quẻ hôm nay
+    let drawnTodayCount = 0;
+    for (const meta of QUE_ACCOUNTS) {
+      const acc = accountsMap[meta.key];
+      if (acc && acc.vnDate === todayVn && acc.que) {
+        drawnTodayCount++;
+      }
+    }
+
+    $("queCountBadge").textContent = `${drawnTodayCount}/${QUE_ACCOUNTS.length}`;
+    $("queRunningBanner").classList.toggle("hidden", !isRunning);
+
+    const lastUpdatedStr = data?.updatedAt
+      ? ` • Cập nhật: ${formatVNDateTime(data.updatedAt)}`
+      : "";
+    $("queSubtitle").innerHTML =
+      `Hôm nay: <strong>${escapeHtml(formatVnDateLabel(todayVn))}</strong>${escapeHtml(lastUpdatedStr)} • Tự động rút quẻ 06:17 &amp; 12:17 giờ VN.`;
+
+    // Trạng thái bật/tắt workflow rut-que-3tk.yml
+    const queWfActive = state.queWorkflow?.state === "active";
+    const toggleEl = $("toggleQueWorkflow");
+    if (state.queWorkflow) {
+      toggleEl.disabled = false;
+      toggleEl.checked = queWfActive;
+      $("queWorkflowStatusText").textContent = queWfActive ? "Tự động: BẬT" : "Tự động: TẮT";
+    } else {
+      toggleEl.disabled = true;
+      toggleEl.checked = false;
+      $("queWorkflowStatusText").textContent = "Chưa có workflow";
+    }
+
+    const drawAllBtn = $("btnQueDrawAll");
+    const checkOnlyBtn = $("btnQueCheckOnly");
+    drawAllBtn.disabled = isRunning || !state.queWorkflow;
+    checkOnlyBtn.disabled = isRunning || !state.queWorkflow;
+    drawAllBtn.textContent = isRunning ? "🎋 Đang rút quẻ..." : "🎋 Rút quẻ ngay (3 TK)";
+
+    // Render 3 thẻ tài khoản
+    const grid = $("queCardsGrid");
+    grid.innerHTML = QUE_ACCOUNTS.map((meta) => {
+      const acc = accountsMap[meta.key] || null;
+      const displayName = acc?.name || meta.defaultName;
+      const hasTodayQue = Boolean(acc && acc.vnDate === todayVn && acc.que);
+      const hasStaleQue = Boolean(acc && acc.vnDate !== todayVn && acc.que);
+
+      let badgeHtml = `<span class="status-badge status-cancelled">⏳ Chưa rút hôm nay</span>`;
+      if (isRunning) {
+        badgeHtml = `<span class="status-badge status-running">🎋 Đang rút...</span>`;
+      } else if (hasTodayQue) {
+        badgeHtml = `<span class="status-badge status-success">✓ Đã rút hôm nay</span>`;
+      } else if (acc?.status === "missing_token") {
+        badgeHtml = `<span class="status-badge status-running">🔑 Thiếu ${escapeHtml(meta.secret)}</span>`;
+      } else if (acc?.status === "error" && acc?.vnDate === todayVn) {
+        badgeHtml = `<span class="status-badge status-failure">✖ Lỗi kết nối</span>`;
+      }
+
+      const metaChips = [];
+      if (acc?.level != null) metaChips.push(`<span class="mini-chip">Cấp ${acc.level}</span>`);
+      if (acc?.sen != null) metaChips.push(`<span class="mini-chip gold">🪷 ${formatNumber(acc.sen)}</span>`);
+      if (acc?.ngoc != null) metaChips.push(`<span class="mini-chip">💎 ${formatNumber(acc.ngoc)}</span>`);
+
+      let bodyHtml = "";
+      if (hasTodayQue) {
+        const q = acc.que;
+        const rankCls = classifyQueRank(q.rank);
+        bodyHtml = `
+          <div class="que-slip ${rankCls}">
+            <div class="que-rank-row">
+              <span class="que-rank-badge ${rankCls}">✦ ${escapeHtml(q.rank || "Quẻ hôm nay")}</span>
+              <span class="tiny muted">${escapeHtml(formatVNDateTime(acc.drawnAt || acc.checkedAt))}</span>
+            </div>
+            <h4 class="que-slip-name">${escapeHtml(q.name || "Quẻ Quan Âm")}</h4>
+            ${q.text ? `<p class="que-slip-text">${escapeHtml(q.text)}</p>` : ""}
+            ${
+              q.advice
+                ? `<div class="que-slip-advice"><strong>💡 Lời nhắc hôm nay:</strong> ${escapeHtml(q.advice)}</div>`
+                : ""
+            }
+            ${renderQueRewardsHtml(acc.reward)}
+          </div>
+        `;
+      } else if (acc?.status === "missing_token") {
+        bodyHtml = `
+          <div class="que-empty-box warn">
+            <div style="font-size:24px">🔑</div>
+            <p><strong>Chưa cấu hình Secret <code>${escapeHtml(meta.secret)}</code></strong></p>
+            <p class="tiny muted">Thêm token game của <strong>${escapeHtml(displayName)}</strong> vào GitHub Actions Secrets để tự động rút quẻ mỗi ngày.</p>
+            <a href="${escapeHtml(secretsUrl)}" target="_blank" rel="noopener noreferrer" class="link-gold tiny">
+              Mở GitHub Secrets để thêm ${escapeHtml(meta.secret)} ↗
+            </a>
+          </div>
+        `;
+      } else if (acc?.status === "error" && acc?.vnDate === todayVn) {
+        bodyHtml = `
+          <div class="que-empty-box err">
+            <div style="font-size:24px">⚠️</div>
+            <p><strong>Không rút được quẻ hôm nay</strong></p>
+            <p class="tiny muted">${escapeHtml(acc.error || "Lỗi không xác định")}</p>
+          </div>
+        `;
+      } else if (hasStaleQue) {
+        const q = acc.que;
+        const rankCls = classifyQueRank(q.rank);
+        bodyHtml = `
+          <div class="que-slip ${rankCls} is-stale">
+            <div class="que-rank-row">
+              <span class="que-rank-badge ${rankCls}">${escapeHtml(q.rank || "Quẻ trước đó")}</span>
+              <span class="tiny muted">Ngày cũ: ${escapeHtml(acc.vnDate)}</span>
+            </div>
+            <h4 class="que-slip-name">${escapeHtml(q.name)}</h4>
+            ${q.advice ? `<div class="que-slip-advice"><strong>Lời nhắc:</strong> ${escapeHtml(q.advice)}</div>` : ""}
+            <p class="tiny muted" style="margin:2px 0 0">Hôm nay (${escapeHtml(todayVn)}) chưa rút quẻ mới — bấm <strong>Rút riêng</strong> hoặc <strong>Rút quẻ ngay (3 TK)</strong>.</p>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="que-empty-box">
+            <div style="font-size:26px">🎋</div>
+            <p><strong>Chưa có quẻ hôm nay</strong></p>
+            <p class="tiny muted">Bấm <strong>Rút riêng</strong> hoặc <strong>Rút quẻ ngay (3 TK)</strong> để gieo quẻ cho ${escapeHtml(displayName)}.</p>
+          </div>
+        `;
+      }
+
+      return `
+        <article class="card que-account-card ${isRunning ? "is-drawing" : ""}">
+          <div class="que-acc-head">
+            <div class="que-acc-ident">
+              <div class="que-acc-avatar acc-${meta.key}">${meta.icon}</div>
+              <div style="min-width:0">
+                <h4 class="que-acc-name">${escapeHtml(displayName)}</h4>
+                <div class="que-acc-meta">
+                  ${metaChips.length ? metaChips.join("") : `<span class="tiny muted">${escapeHtml(meta.secret)}</span>`}
+                </div>
+              </div>
+            </div>
+            ${badgeHtml}
+          </div>
+
+          ${bodyHtml}
+
+          <div class="que-acc-foot">
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs btn-que-single"
+              data-que-account="${meta.key}"
+              ${isRunning || !state.queWorkflow ? "disabled" : ""}
+            >
+              🎋 Rút riêng ${escapeHtml(meta.short)}
+            </button>
+            ${
+              hasTodayQue
+                ? `<button type="button" class="btn btn-ghost btn-xs btn-que-copy" data-que-copy="${meta.key}">📋 Copy quẻ</button>`
+                : `<span class="tiny muted">${escapeHtml(meta.secret)}</span>`
+            }
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    // Bind button events inside cards
+    grid.querySelectorAll(".btn-que-single").forEach((btn) => {
+      btn.addEventListener("click", () => handleDispatchQue(btn.dataset.queAccount, false));
+    });
+    grid.querySelectorAll(".btn-que-copy").forEach((btn) => {
+      btn.addEventListener("click", () => handleCopyQue(btn.dataset.queCopy));
+    });
+
+    renderQueHistory();
+  }
+
+  function renderQueHistory() {
+    const container = $("queHistoryList");
+    const history = Array.isArray(state.queData?.history) ? state.queData.history : [];
+    const accFilter = state.queAccountFilter;
+    const q = state.queSearchQuery.trim().toLowerCase();
+
+    if (history.length === 0) {
+      container.innerHTML = `<div class="empty-state">Chưa có lịch sử rút quẻ. Bấm <strong>🎋 Rút quẻ ngay (3 TK)</strong> để bắt đầu ghi nhận!</div>`;
+      return;
+    }
+
+    const renderedDays = [];
+    for (const day of history) {
+      const items = [];
+      for (const meta of QUE_ACCOUNTS) {
+        if (accFilter !== "all" && accFilter !== meta.key) continue;
+        const entry = day.accounts?.[meta.key];
+        if (!entry || !entry.que) continue;
+
+        const hay = `${entry.name || meta.defaultName} ${entry.que.rank || ""} ${entry.que.name || ""} ${entry.que.text || ""} ${entry.que.advice || ""}`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+
+        const rankCls = classifyQueRank(entry.que.rank);
+        items.push(`
+          <div class="que-hist-item">
+            <div class="que-hist-top">
+              <span class="que-hist-acc">${meta.icon} ${escapeHtml(entry.name || meta.defaultName)}</span>
+              <span class="que-rank-badge ${rankCls}" style="font-size:10.5px;padding:1px 7px">${escapeHtml(entry.que.rank || "--")}</span>
+            </div>
+            <div class="que-hist-qname">${escapeHtml(entry.que.name || "--")}</div>
+            ${entry.que.advice ? `<div class="que-hist-advice">${escapeHtml(entry.que.advice)}</div>` : ""}
+            ${renderQueRewardsHtml(entry.reward)}
+          </div>
+        `);
+      }
+
+      if (items.length > 0) {
+        renderedDays.push(`
+          <div class="que-day-group">
+            <div class="que-day-header">
+              <span class="que-day-date">📅 ${escapeHtml(formatVnDateLabel(day.vnDate))}</span>
+              <span class="tiny muted">${items.length} tài khoản</span>
+            </div>
+            <div class="que-day-items">${items.join("")}</div>
+          </div>
+        `);
+      }
+    }
+
+    if (renderedDays.length === 0) {
+      container.innerHTML = `<div class="empty-state">Không tìm thấy quẻ nào khớp bộ lọc.</div>`;
+    } else {
+      container.innerHTML = renderedDays.join("");
+    }
+  }
+
+  async function handleDispatchQue(account = "all", checkOnly = false) {
+    if (!state.queWorkflow) {
+      showToast("Chưa tìm thấy workflow rut-que-3tk.yml trên GitHub. Hãy push code mới nhất lên repo.", "error");
+      return;
+    }
+
+    const { owner, repo } = state.config;
+    const labelMap = {
+      all: "cả 3 tài khoản",
+      bd: "Bạch Diệp",
+      bly: "Bình Lương Yên",
+      td: "Thùy Dung",
+    };
+
+    try {
+      state.queJustDispatchedAt = Date.now();
+      state.wasQueRunning = true;
+      renderQueSection();
+
+      await ghFetch(
+        `/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(QUE_WORKFLOW_FILE)}/dispatches`,
+        {
+          method: "POST",
+          body: {
+            ref: "main",
+            inputs: {
+              account,
+              check_only: String(Boolean(checkOnly)),
+            },
+          },
+        }
+      );
+
+      showToast(
+        checkOnly
+          ? `🔍 Đang kiểm tra quẻ của ${labelMap[account] || account} trên GitHub Actions...`
+          : `🎋 Đã gửi lệnh rút quẻ cho ${labelMap[account] || account}! Đợi ~15–20 giây để cập nhật...`,
+        "success"
+      );
+
+      updateLivePolling();
+      setTimeout(() => loadAllData({ silent: true }).catch(() => {}), 4000);
+      setTimeout(() => loadAllData({ silent: true }).catch(() => {}), 9000);
+    } catch (err) {
+      state.queJustDispatchedAt = 0;
+      state.wasQueRunning = false;
+      renderQueSection();
+      showToast(`Không thể gửi lệnh rút quẻ: ${err.message}`, "error");
+    }
+  }
+
+  async function handleToggleQueWorkflow(enable) {
+    const toggle = $("toggleQueWorkflow");
+    toggle.disabled = true;
+    try {
+      const { owner, repo } = state.config;
+      const action = enable ? "enable" : "disable";
+      await ghFetch(
+        `/repos/${owner}/${repo}/actions/workflows/${encodeURIComponent(QUE_WORKFLOW_FILE)}/${action}`,
+        { method: "PUT" }
+      );
+      showToast(
+        enable ? "Đã BẬT lịch tự động rút quẻ hằng ngày cho 3 tài khoản!" : "Đã TẠM DỪNG lịch tự động rút quẻ 3 tài khoản!",
+        "success"
+      );
+      await loadAllData({ silent: true });
+    } catch (err) {
+      toggle.checked = !enable;
+      showToast(`Không thể bật/tắt lịch rút quẻ: ${err.message}`, "error");
+    } finally {
+      toggle.disabled = false;
+    }
+  }
+
+  async function handleCopyQue(accKey) {
+    const acc = state.queData?.accounts?.[accKey];
+    if (!acc || !acc.que) return;
+    const lines = [
+      `🎋 Quẻ Quan Âm (${acc.vnDate}) — ${acc.name}`,
+      `• Hạng: ${acc.que.rank}`,
+      `• Tên quẻ: ${acc.que.name}`,
+      acc.que.text ? `• Nội dung: ${acc.que.text}` : "",
+      acc.que.advice ? `• Lời nhắc hôm nay: ${acc.que.advice}` : "",
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast(`Đã copy quẻ của ${acc.name} vào clipboard!`, "success", 2400);
+    } catch {
+      showToast("Không copy được tự động.", "error");
+    }
+  }
+
   // ==================== AUTH & INIT ====================
   async function connectAndBoot() {
     if (!state.config.token) {
@@ -1190,6 +1608,23 @@
     $("toggleWorkflow").addEventListener("change", (e) => handleToggleWorkflow(e.target.checked));
     $("btnCancelRun").addEventListener("click", handleCancelRun);
     $("btnRerun").addEventListener("click", handleRerun);
+
+    // Rút Quẻ 3 TK Controls
+    $("btnQueDrawAll").addEventListener("click", () => handleDispatchQue("all", false));
+    $("btnQueCheckOnly").addEventListener("click", () => handleDispatchQue("all", true));
+    $("toggleQueWorkflow").addEventListener("change", (e) => handleToggleQueWorkflow(e.target.checked));
+    $("queAccountFilters").querySelectorAll(".pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        $("queAccountFilters").querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+        pill.classList.add("active");
+        state.queAccountFilter = pill.dataset.acc;
+        renderQueHistory();
+      });
+    });
+    $("queHistorySearch").addEventListener("input", (e) => {
+      state.queSearchQuery = e.target.value;
+      renderQueHistory();
+    });
 
     // Run Filter Pills
     $("runFilters").querySelectorAll(".pill").forEach((pill) => {
